@@ -257,17 +257,26 @@
         const praise = () => pick(['Well done!', 'Brilliant!', 'Super!', 'Fantastic!', 'Amazing!', 'Yes!',
             `Well done, ${state.name}!`, `Great job, ${state.name}!`]);
 
+        // The praise after a right answer can run longer than the pause before the next puzzle. Speaking the next
+        // prompt straight away would cut it off, so the prompt (and the celebration) wait for it to finish.
+        let praising = null; // resolves when the praise has finished speaking, or null if nothing is being said
+        let promptToken = 0;
+        const afterPraise = () => (praising ? praising.then(() => api.wait(300)) : Promise.resolve());
+
         const api = {
             name: state.name,
             players: players(), // everyone who has played here, including this player
             say: (text) => (active ? LS.speech.say(text) : Promise.resolve()),
             // The instruction shown at the top, spoken aloud. The speaker button repeats it.
             // Pass `spoken` when the speech should differ from the text, e.g. a letter's sound ("ser") vs the letter ("s").
+            // If praise is still being spoken, the text changes now and the speech starts when the praise ends.
             prompt(text, spoken = text) {
                 if (!active) return Promise.resolve();
                 lastPrompt = spoken;
                 promptText.textContent = text;
-                return LS.speech.say(spoken);
+                if (!praising) return LS.speech.say(spoken);
+                const mine = ++promptToken;
+                return afterPraise().then(() => (mine === promptToken ? api.say(spoken) : undefined));
             },
             // Resolves after ms. Never resolves if the player leaves first, so `await api.wait()` chains just stop.
             wait: (ms) => new Promise((resolve) => api.later(resolve, ms)),
@@ -278,10 +287,12 @@
                 LS.sound.cheer();
                 const slot = starRow.children[stars - 1];
                 if (slot) slot.classList.add('earned');
-                LS.speech.say(message ? `${praise()} ${message}` : praise());
+                const spoken = LS.speech.say(message ? `${praise()} ${message}` : praise());
+                praising = spoken;
+                spoken.then(() => { if (praising === spoken) praising = null; });
                 if (stars >= game.stars) {
                     finished = true;
-                    api.later(() => celebrate(pack, game, stars), 2600);
+                    Promise.all([api.wait(2600), afterPraise()]).then(() => celebrate(pack, game, stars));
                     return true;
                 }
                 return false;
