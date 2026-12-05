@@ -14,18 +14,19 @@ Guidance for Claude Code (and anyone else) working on this repo. Keep this file 
 
 ## Current state
 
-Four packs of six games each, plus a sticker book. Every game has 5 rounds and awards 5 stars (Colour in and Colour in more award 1).
+Five packs of six games each, plus a sticker book. Every game has 5 rounds and awards 5 stars (Colour in and Colour in more award 1).
 
 | Pack (folder, `ages` heading) | Games (id: title) |
 | --- | --- |
 | Starter Pack (`starter/`, Under 5s) | counting: Count with me · letters: First letters (phonics) · balloons: Pop the balloons · shapes: Find the shape · pairs: Find the pairs · paint: Colour in |
 | Big Steps Pack (`bigsteps/`, Ages 4–5) | ispy: I spy · soundout: Sound it out (blending) · rhyme: Rhyme time · moreless: More or less · onemore: One more, one less · pattern: What comes next? |
 | Clever Clogs Pack (`cleverclogs/`, Ages 4–5) | findnumber: Find the number · dice: Dotty dice · share: Share it out · wordbuilder: Word builder · myname: My name · oddoneout: Odd one out |
+| Super Stars Pack (`superstars/`, Ages 4–5) | where: Where's Teddy? · sizes: Biggest to smallest · missingnumber: Missing number · opposites: Opposites · spanish: ¡Hola! Spanish · icecream: Ice-cream shop (£1 and £2 coins) |
 | Bright Sparks Pack (`brightsparks/`, Ages 4–5) | shapesort: Shape sort · paint2: Colour in more · makeit: Make it up (how many more?) · soundbasket: Sound basket · shadow: Shadow match · missing: What's missing? |
 
 The README has a table describing what each game teaches and how it gets harder.
 
-Other features: a player picker on the first screen (each child has their own stars and stickers), a privacy note on that screen, stars that pop in one at a time on the celebration screen, and a sticker shop and book (garden, sea and space pages).
+Other features: the packs screen shows the packs as numbered stepping stones (1–5, in `LS.packs` order, with an age badge and a star per game finished; finished games also get a ⭐ on their tile), a player picker on the first screen (each child has their own stars and stickers), a privacy note on that screen, stars that pop in one at a time on the celebration screen, and a sticker shop and book (garden, sea and space pages).
 
 ## How the owner likes to work
 
@@ -37,27 +38,28 @@ Other features: a player picker on the first screen (each child has their own st
 ## Running and testing
 
 - **Test:** `npm install` once, then `npm test`. This runs `tests/smoke.js`, which uses puppeteer-core with the installed Chrome (`C:/Program Files/Google/Chrome/Application/chrome.exe`). It plays games through to the celebration screen, checks the player picker, buys and places stickers, checks that stars and stickers persist across a reload, fails on any internet request, prints PASSED or FAILED (and exits 1 on failure), and saves screenshots to `tests/shots/` (gitignored). Look at the relevant screenshots after UI changes.
-- **Run only the tests that cover the change.** The full run takes about 6 minutes, and the owner asked not to run it for small changes. Pass part names: game ids (`npm test -- dice share`), a pack (`npm test -- bigsteps`), `welcome` (name screen, picker, saving; about 8 seconds), `stickers`, or `small` (small-screen screenshots). Run everything only after changes to shared code that every game uses, such as the game `api` in `app.js`, `ui.js`, `common.js` or broad CSS. Tell the owner which parts you ran.
+- **Run only the tests that cover the change.** The full run takes about 10 minutes (30 games), and the owner asked not to run it for small changes. Pass part names: game ids (`npm test -- dice share`), a pack (`npm test -- bigsteps`), `welcome` (name screen, picker, saving; about 8 seconds), `stickers`, or `small` (small-screen screenshots). Run everything only after changes to shared code that every game uses, such as the game `api` in `app.js`, `ui.js`, `common.js` or broad CSS. Tell the owner which parts you ran.
+- **Speech in the test:** headless Chrome has no voices and never fires `onend`, so the test replaces `speechSynthesis.speak` with one that "finishes" after 150 ms. Spanish therefore runs its no-Spanish-voice fallback in the test.
 - **`tests/phonics.html`:** open in a browser to hear every letter sound and try different spellings for `LETTER_SOUNDS`.
 - `package.json` exists only for the test tooling. The game itself must keep working with no npm install.
 
 ## Architecture
 
-Plain HTML, CSS and JavaScript, with no framework, bundler or ES modules. Scripts are loaded with ordinary `<script>` tags in `index.html` so that opening the file directly (`file://`) works; ES modules would be blocked there. Everything hangs off the global `LS` namespace. Script order in `index.html`: core files, then each pack (Starter, Big Steps, Clever Clogs, Bright Sparks), then `app.js` last.
+Plain HTML, CSS and JavaScript, with no framework, bundler or ES modules. Scripts are loaded with ordinary `<script>` tags in `index.html` so that opening the file directly (`file://`) works; ES modules would be blocked there. Everything hangs off the global `LS` namespace. Script order in `index.html`: core files, then each pack (Starter, Big Steps, Clever Clogs, Bright Sparks, Super Stars), then `app.js` last.
 
 - `js/core/ui.js`: `el()`/`svg()` DOM builders (`onClick`, `style` with `--custom-props`), random helpers, `confetti()`, shared `COLOURS`, `NUMBER_WORDS`, `LETTER_SOUNDS` (phonic sounds, used by every reading game) and `firstSound(word)`.
 - `js/core/sound.js`: sound effects generated with Web Audio (no audio files): `click`, `flip`, `splash`, `pop`, `oops`, `cheer`, `fanfare`, and `ding(step)` (rising pitch, used for counting stars in).
-- `js/core/speech.js`: `speechSynthesis`, preferring an en-GB voice (Edge "Natural", then Google UK English Female, then Hazel and others).
+- `js/core/speech.js`: `speechSynthesis`, preferring an en-GB voice (Edge "Natural", then Google UK English Female, then Hazel and others). `say(text, lang)` speaks in another language's voice (e.g. `'es'`, preferring Spain's Spanish); check `hasVoice(lang)` first and fall back to a sound-alike spelling in the English voice, as the Spanish game does. Hover speech honours `data-say-lang`.
 - `js/core/registry.js`: `LS.registerGame()` and `LS.registerPack()`. The README has the game contract.
 - `js/core/stickers.js`: the sticker book and shop (`LS.stickerBook.open(ctx)`; app.js passes in star and storage functions). 46 stickers cost 5 stars and 6 specials cost 10. Placing is point-then-click, never dragging; clicking a placed sticker picks it back up.
 - `js/core/app.js`: the screens.
-  - **Flow:** player picker (or name box) → packs (grouped by `ages`, with a 📒 Stickers button) → a pack's games → game → celebration overlay (stars pop in with dings, then the jar total, then Again / More games / Stickers). Packs → sticker book ⇄ shop.
+  - **Flow:** player picker (or name box) → packs (numbered stepping stones, with a 📒 Stickers button) → a pack's games → game → celebration overlay (stars pop in with dings, then the jar total, then Again / More games / Stickers). Packs → sticker book ⇄ shop.
   - **`privacyNote()`:** shown on the first screen.
   - **`screenLater()`:** timers for non-game screens, cleared by `leave()`.
   - **The `api` handed to each game:**
     - `name` and `players`: the current player and everyone who has played.
     - `prompt(text, spoken = text)`: shown at the top, spoken, and repeated by 🔊. Pass `spoken` when the speech should differ, e.g. show "s", say "ser".
-    - `say(text)`.
+    - `say(text, lang)`: `lang` is optional (see speech.js).
     - `correct(message)`: returns true on the last star.
     - `tryAgain(message)`: returns a promise that resolves when the message has been spoken.
     - `finish(message)`.
@@ -67,11 +69,11 @@ Plain HTML, CSS and JavaScript, with no framework, bundler or ES modules. Script
   - `bigsteps/common.js`:
     - `LS.bigsteps.choiceRow(options, { render, isRight, onRight, onWrong, say, className })` builds the big answer buttons. The right one carries `data-right`, which the smoke test uses to find the answer.
     - Shared `THINGS` (things to count), `plural()` and `FRIENDS` (Teddy, Bunny, Monkey, Puppy).
-  - **Clever Clogs** and **Bright Sparks** reuse the Big Steps helpers, so their scripts load after that pack.
+  - **Clever Clogs**, **Bright Sparks** and **Super Stars** reuse the Big Steps helpers, so their scripts load after that pack.
   - `bigsteps/ispy.js` also shares its checked word list and lookalike sounds as `LS.bigsteps.SPY_WORDS` and `SIMILAR` (used by Sound basket).
   - `starter/paint.js` exposes the colouring engine as `LS.colourIn.start(stage, api, pictures)` and the region helper `R`; Colour in more passes its own pictures.
   - `brightsparks/common.js`: `LS.brightsparks.findAllRow(options, { render, isRight, onFound(option, left), onWrong, say, className })`, for find-them-all games (Shape sort, Sound basket). Every right button carries `data-right` and gets a tick when found; the round ends when `left` reaches 0. The smoke test clicks every `data-right` in the row.
-  - What's missing? waits for a grown-up to press `.cover-btn`; the smoke test presses it.
+  - What's missing? (Cover it up) and ¡Hola! Spanish (Next) wait for a grown-up to press a `.step-btn`; the smoke test presses it.
 - `favicon.svg`: the browser-tab icon (a smiling yellow star on the coral logo colour), linked from `index.html`.
 - `fonts/`: the Andika font (designed for early readers; SIL Open Font License in `fonts/OFL.txt`), latin and latin-ext subsets in weights 400 and 700, declared at the top of `css/style.css`.
 
@@ -103,17 +105,15 @@ A new pack also needs its own `pack.js` (with `ages`), its own section in `index
   - `ls.name`: the last player.
   - `ls.players`: everyone who has played, most recent first. Older players are picked up from their `ls.stars.*` keys.
   - `ls.sound`.
+  - `ls.done.<lowercase name>`: ids of the games that player has finished at least once (for the pack stars).
   - `ls.stars.<lowercase name>`: stars left to spend.
   - `ls.stickers.<lowercase name>`: `{ spare: [emoji], pages: { garden|sea|space: [{ e, x, y, r }] } }`, with x and y in % of the board.
 - Large, mouse-friendly targets; balloons move slowly on purpose.
 
 ## Ideas for later
 
-- **Spare ideas the owner wants kept for a later pack** (from the Bright Sparks planning):
-  - 🧸 Where's Teddy?: position words (on, under, in, next to, behind). "Point to the picture where Teddy is *under* the table."
-  - 📏 Biggest to smallest: put 3 things in order of size, then 4; later, tallest or longest.
-  - 🔢 Missing number: a number track like 1 2 _ 4 5. Follows Find the number; up to 10, then 20.
-  - 🔄 Opposites: hot and cold, full and empty, big and little, up and down, choosing between two pictures.
+- **Spanish is limited to the one game on purpose:** the site is shared with UK friends, so the rest stays English and money is in pounds.
+- **Suitcase packing** (sort what to take somewhere sunny) and **What time is it?** (o'clock times) were offered for Super Stars but not picked.
 - A pack for older children (adding up, spelling, telling the time).
 - Recording the owner's own voice instead of using the computer voice. This would also fix the letter sounds, which the computer voices can only approximate.
 - An option to use only on-device voices (e.g. Hazel), so no spoken text goes to Microsoft or Google. This was offered when the privacy note was added; the owner hasn't decided. The trade-off is that Edge and Chrome sound more robotic.

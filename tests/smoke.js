@@ -2,7 +2,7 @@
 //
 //   npm test                     everything (several minutes)
 //   npm test -- welcome          just the named parts: a game id (dice, ispy...), a pack (starter, bigsteps,
-//   npm test -- dice share       cleverclogs, brightsparks), welcome (name screen, player picker, saving), stickers, or small
+//   npm test -- dice share       cleverclogs, brightsparks, superstars), welcome (name screen, player picker, saving), stickers, or small
 //                                (screenshots at a small laptop size)
 //
 // Run only the parts that cover what changed; run everything after changes to shared code (js/core, common.js, CSS).
@@ -17,6 +17,7 @@ const PACKS = {
     bigsteps: ['ispy', 'soundout', 'rhyme', 'moreless', 'onemore', 'pattern'],
     cleverclogs: ['findnumber', 'dice', 'share', 'wordbuilder', 'myname', 'oddoneout'],
     brightsparks: ['shapesort', 'paint2', 'makeit', 'soundbasket', 'shadow', 'missing'],
+    superstars: ['where', 'sizes', 'missingnumber', 'opposites', 'spanish', 'icecream'],
 };
 const PACK_ORDER = Object.keys(PACKS);
 const OTHER_PARTS = ['welcome', 'stickers', 'small'];
@@ -47,6 +48,13 @@ const want = (part) => all || args.includes(part);
     page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
     // The privacy note promises nothing leaves the device, so the game must never request anything from the internet.
     page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) errors.push('external request: ' + r.url()); });
+    // Headless Chrome has no voices and never says when speech has finished, so every spoken line would wait for
+    // the game's safety timeout. Pretend each line takes a moment, so the games run at a sensible speed.
+    await page.evaluateOnNewDocument(() => {
+        if (!window.speechSynthesis) return;
+        speechSynthesis.speak = (u) => setTimeout(() => u.onend && u.onend(), 150);
+        speechSynthesis.cancel = () => {};
+    });
 
     const report = {};
     const overlayShown = () => page.evaluate(() => !document.getElementById('overlay').hidden);
@@ -184,8 +192,8 @@ const want = (part) => all || args.includes(part);
     // ---------- Ages 4–5 packs: the right answer is marked with data-right ----------
     // Pick a wrong one first, then the right one (or every right one, in the find-them-all games).
     // Share it out needs its sweets dealing first, the last round of My name is built letter by letter,
-    // and What's missing? needs its tray covering first.
-    const ready = () => document.querySelector('[data-right]:not(.right), .share-sweet:not(:disabled), .tile-letter:not(.used), .cover-btn:not(:disabled)');
+    // and What's missing? (Cover it up) and ¡Hola! Spanish (Next) have a button a grown-up presses first.
+    const ready = () => document.querySelector('[data-right]:not(.right), .share-sweet:not(:disabled), .tile-letter:not(.used), .step-btn:not(:disabled)');
 
     async function playRound() {
         await page.waitForFunction(ready, { timeout: 30000 });
@@ -201,8 +209,8 @@ const want = (part) => all || args.includes(part);
             }, 'Sam');
             return;
         }
-        const cover = await page.$('.cover-btn:not(:disabled)');
-        if (cover) await cover.click();
+        const step = await page.$('.step-btn:not(:disabled)');
+        if (step) await step.click();
         await page.waitForFunction(() => document.querySelector('[data-right]:not(.right)'), { timeout: 30000 });
         await page.evaluate(() => {
             const right = document.querySelector('[data-right]:not(.right)');
@@ -210,7 +218,8 @@ const want = (part) => all || args.includes(part);
             const wrong = [...row.children].find((b) => !b.hasAttribute('data-right') && !b.disabled);
             if (wrong) wrong.click();
             right.click();
-            row.querySelectorAll('[data-right]:not(.right)').forEach((b) => b.click());
+            // Find-them-all games have several right answers; in Biggest to smallest the next one is marked after each pick.
+            for (let i = 0, b; i < 12 && (b = row.querySelector('[data-right]:not(.right)')); i++) b.click();
         });
     }
 
@@ -225,7 +234,7 @@ const want = (part) => all || args.includes(part);
     }
 
     // ---------- Play the chosen games ----------
-    const SHOT_PREFIX = { bigsteps: '9', cleverclogs: 'c', brightsparks: 'b' };
+    const SHOT_PREFIX = { bigsteps: '9', cleverclogs: 'c', brightsparks: 'b', superstars: 's' };
     for (const pack of PACK_ORDER) {
         const games = PACKS[pack].filter(wantGame);
         if (!games.length) continue;
@@ -240,6 +249,15 @@ const want = (part) => all || args.includes(part);
             await backToGames();
         }
         await backToPacks();
+    }
+
+    // Each finished game shows as a star on its pack's stepping stone.
+    const played = PACK_ORDER.flatMap((p) => PACKS[p].filter(wantGame)).length;
+    if (played) {
+        await page.screenshot({ path: out('04-packs-progress') });
+        const got = await page.evaluate(() => document.querySelectorAll('.stone-stars .got').length);
+        report.packStars = got === played;
+        if (!report.packStars) report.packStarsDetail = { played, got };
     }
 
     // ---------- Stickers: buy three (5 + 5 + 10 stars), stick some down, pick one up again ----------
@@ -306,11 +324,11 @@ const want = (part) => all || args.includes(part);
     if (want('small')) {
         await page.setViewport({ width: 1024, height: 600 });
         await page.screenshot({ path: out('83-small-packs') });
-        for (const [pack, picks] of [['bigsteps', [1, 3, 4, 5]], ['cleverclogs', [1, 2, 4, 5]], ['brightsparks', [0, 2, 3, 5]]]) {
+        for (const [pack, picks] of [['bigsteps', [1, 3, 4, 5]], ['cleverclogs', [1, 2, 4, 5]], ['brightsparks', [0, 2, 3, 5]], ['superstars', [0, 1, 4, 5]]]) {
             await openPack(pack);
             for (const g of picks) {
                 await openGame(g);
-                await page.waitForFunction(() => document.querySelector('[data-right], .share-sweet, .cover-btn'), { timeout: 30000 });
+                await page.waitForFunction(() => document.querySelector('[data-right], .share-sweet, .step-btn'), { timeout: 30000 });
                 await page.screenshot({ path: out('82-small-' + PACKS[pack][g]) });
                 await backToPacks(); // back to the pack's games
             }

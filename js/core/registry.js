@@ -20,7 +20,7 @@ LS.registerGame = function (game) {
 /**
  * Register a pack (a group of games shown together on the menu).
  *   id, title, icon, colour
- *   ages:  heading the pack is grouped under, e.g. 'Under 5s'
+ *   ages:  age badge shown on the pack, e.g. 'Under 5s'. Packs are shown in the order they register (1, 2, 3...).
  *   games: list of game ids
  */
 LS.registerPack = function (pack) {

@@ -76,7 +76,7 @@
                     api.prompt(mix ? 'Everything moved about! Which one is missing?' : 'What is missing? Point to the one that went away!');
                 }
 
-                const coverBtn = el('button', { class: 'big-btn cover-btn', 'data-say': 'Cover it up', onClick: cover }, '🙈 Cover it up');
+                const coverBtn = el('button', { class: 'big-btn cover-btn step-btn', 'data-say': 'Cover it up', onClick: cover }, '🙈 Cover it up');
                 answers.replaceChildren(coverBtn);
                 stage.replaceChildren(trayBox, answers);
                 api.prompt(`Look at the ${size} things on the tray. Try to remember them all! Say when you're ready, and we'll cover it up.`);

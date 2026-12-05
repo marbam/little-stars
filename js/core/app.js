@@ -26,6 +26,14 @@
     const jar = (name) => store.get(jarKey(name), 0);
     const addToJar = (n) => store.set(jarKey(), jar() + n);
 
+    // Which games each player has finished at least once (shown as stars on the packs and ticks on the games).
+    const doneKey = () => 'ls.done.' + state.name.toLowerCase();
+    const doneGames = () => new Set(store.get(doneKey(), []));
+    function markDone(id) {
+        const done = doneGames();
+        if (!done.has(id)) store.set(doneKey(), [...done, id]);
+    }
+
     // Everyone who has played on this computer, most recent first.
     // Players from before this list existed only had a star jar saved, so pick those up too.
     function players() {
@@ -63,7 +71,7 @@
         const target = e.target.closest ? e.target.closest('[data-say]') : null;
         if (target === lastHover) return;
         lastHover = target;
-        if (target && unlocked) LS.speech.say(target.dataset.say);
+        if (target && unlocked) LS.speech.say(target.dataset.say, target.dataset.sayLang);
     });
 
     // Tidy up whatever screen is showing before drawing the next one.
@@ -168,26 +176,27 @@
     }
 
     // ---------- Pack menu ----------
-    function tile({ icon, title, sub, colour, onClick }) {
+    function tile({ icon, title, sub, colour, onClick, done }) {
         return el('button', { class: 'tile', style: { '--tile': colour }, 'data-say': title, onClick },
+            done ? el('span', { class: 'tile-done', title: 'Finished' }, '⭐') : null,
             el('span', { class: 'tile-icon' }, icon),
             el('span', { class: 'tile-label' }, title),
             sub ? el('span', { class: 'tile-sub' }, sub) : null);
     }
 
+    // The packs are stepping stones, numbered in order of difficulty, each with a star per game finished.
     function showPacks(greeting) {
         leave();
-        const groups = new Map();
-        LS.packs.forEach((p) => {
-            if (!groups.has(p.ages)) groups.set(p.ages, []);
-            groups.get(p.ages).push(p);
-        });
-
-        const sections = [...groups].map(([ages, packs]) => el('section', { class: 'pack-group' },
-            el('h2', {}, ages),
-            el('div', { class: 'tile-grid' }, packs.map((p) => tile({
-                icon: p.icon, title: p.title, sub: `${p.games.length} games`, colour: p.colour, onClick: () => openPack(p),
-            })))));
+        const done = doneGames();
+        const stones = LS.packs.map((p, i) => el('button', {
+            class: 'tile pack-stone', style: { '--tile': p.colour }, 'data-say': p.title, onClick: () => openPack(p),
+        },
+        el('span', { class: 'stone-number' }, String(i + 1)),
+        el('span', { class: 'tile-icon' }, p.icon),
+        el('span', { class: 'tile-label' }, p.title.replace(/ Pack$/, '')),
+        el('span', { class: 'stone-ages' }, p.ages),
+        el('span', { class: 'stone-stars', title: 'Games finished' },
+            p.games.map((id) => el('span', { class: done.has(id) ? 'got' : '' }, '★')))));
 
         const header = el('header', { class: 'topbar' },
             el('button', { class: 'nav-btn', 'data-say': 'Change player', title: 'Change player', onClick: showWelcome }, '👋'),
@@ -197,7 +206,7 @@
             settingsButtons());
 
         app.replaceChildren(el('div', { class: 'screen menu' }, header,
-            el('div', { class: 'scroll' }, el('h1', { class: 'screen-heading' }, 'Pick a pack'), el('div', { class: 'pack-groups' }, sections))));
+            el('div', { class: 'scroll' }, el('h1', { class: 'screen-heading' }, 'Pick a pack'), el('div', { class: 'pack-path' }, stones))));
         LS.speech.say(greeting || 'Pick a pack to play!');
     }
 
@@ -210,8 +219,9 @@
             el('div', { class: 'jar', title: 'Stars collected' }, `⭐ ${jar()}`),
             settingsButtons());
 
+        const done = doneGames();
         const tiles = pack.games.map((id) => LS.games[id]).filter(Boolean).map((game) => tile({
-            icon: game.icon, title: game.title, colour: game.colour, onClick: () => playGame(pack, game),
+            icon: game.icon, title: game.title, colour: game.colour, onClick: () => playGame(pack, game), done: done.has(game.id),
         }));
 
         app.replaceChildren(el('div', { class: 'screen menu' }, header,
@@ -266,7 +276,8 @@
         const api = {
             name: state.name,
             players: players(), // everyone who has played here, including this player
-            say: (text) => (active ? LS.speech.say(text) : Promise.resolve()),
+            // Pass a language (e.g. 'es') to say a word in that language's voice, if there is one (LS.speech.hasVoice).
+            say: (text, lang) => (active ? LS.speech.say(text, lang) : Promise.resolve()),
             // The instruction shown at the top, spoken aloud. The speaker button repeats it.
             // Pass `spoken` when the speech should differ from the text, e.g. a letter's sound ("ser") vs the letter ("s").
             // If praise is still being spoken, the text changes now and the speech starts when the praise ends.
@@ -349,6 +360,7 @@
     // ---------- Celebration ----------
     function celebrate(pack, game, stars, message) {
         addToJar(stars);
+        markDone(game.id);
         LS.sound.fanfare();
         const starText = stars === 1 ? 'a star' : `${stars} stars`;
         const line = message || `You got ${starText}!`;
