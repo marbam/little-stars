@@ -73,66 +73,71 @@
         },
     ];
 
+    // The colouring engine, shared with Colour in more (Bright Sparks pack), which passes its own pictures.
+    function colourIn(stage, api, PICTURES) {
+        let pictureIndex = 0;
+        let colour = PALETTE[0];
+        const holder = el('div', { class: 'paint-canvas-holder' });
+
+        const swatches = PALETTE.map((c) => {
+            const btn = el('button', {
+                class: 'swatch', style: { '--c': c.hex }, title: c.name, 'aria-label': c.name,
+                onClick() {
+                    colour = c;
+                    swatches.forEach((s) => s.classList.toggle('selected', s === btn));
+                    LS.sound.click();
+                    api.say(c.name);
+                },
+            });
+            return btn;
+        });
+        swatches[0].classList.add('selected');
+
+        function draw() {
+            const picture = PICTURES[pictureIndex];
+            const regions = picture.regions.map((r) => {
+                const node = svg(r.tag, r.attrs);
+                node.setAttribute('class', 'region');
+                node.setAttribute('fill', '#ffffff');
+                node.addEventListener('click', () => {
+                    node.setAttribute('fill', colour.hex);
+                    LS.sound.splash();
+                });
+                return node;
+            });
+            holder.replaceChildren(svg('svg', { viewBox: '-4 -4 408 308', class: 'paint-canvas' }, regions));
+        }
+
+        function change(step) {
+            pictureIndex = (pictureIndex + step + PICTURES.length) % PICTURES.length;
+            LS.sound.flip();
+            draw();
+        }
+
+        const controls = el('div', { class: 'paint-controls' },
+            el('button', { class: 'nav-btn', 'data-say': 'Another picture', title: 'Another picture', onClick: () => change(-1) }, '◀'),
+            el('button', {
+                class: 'big-btn', 'data-say': "I've finished!",
+                onClick: () => api.finish(`What a beautiful ${PICTURES[pictureIndex].name}!`),
+            }, '✔ Finished!'),
+            el('button', { class: 'nav-btn', 'data-say': 'Another picture', title: 'Another picture', onClick: () => change(1) }, '▶'));
+
+        stage.append(el('div', { class: 'paint-wrap' },
+            el('div', { class: 'palette' }, swatches),
+            el('div', { class: 'paint-main' }, holder, controls)));
+
+        draw();
+        api.prompt('Pick a colour, then click on the picture to paint it!');
+    }
+
+    LS.colourIn = { start: colourIn, R };
+
     LS.registerGame({
         id: 'paint',
         title: 'Colour in',
         icon: '🎨',
         colour: '#ff70a6',
         stars: 0,
-        start(stage, api) {
-            let pictureIndex = 0;
-            let colour = PALETTE[0];
-            const holder = el('div', { class: 'paint-canvas-holder' });
-
-            const swatches = PALETTE.map((c) => {
-                const btn = el('button', {
-                    class: 'swatch', style: { '--c': c.hex }, title: c.name, 'aria-label': c.name,
-                    onClick() {
-                        colour = c;
-                        swatches.forEach((s) => s.classList.toggle('selected', s === btn));
-                        LS.sound.click();
-                        api.say(c.name);
-                    },
-                });
-                return btn;
-            });
-            swatches[0].classList.add('selected');
-
-            function draw() {
-                const picture = PICTURES[pictureIndex];
-                const regions = picture.regions.map((r) => {
-                    const node = svg(r.tag, r.attrs);
-                    node.setAttribute('class', 'region');
-                    node.setAttribute('fill', '#ffffff');
-                    node.addEventListener('click', () => {
-                        node.setAttribute('fill', colour.hex);
-                        LS.sound.splash();
-                    });
-                    return node;
-                });
-                holder.replaceChildren(svg('svg', { viewBox: '-4 -4 408 308', class: 'paint-canvas' }, regions));
-            }
-
-            function change(step) {
-                pictureIndex = (pictureIndex + step + PICTURES.length) % PICTURES.length;
-                LS.sound.flip();
-                draw();
-            }
-
-            const controls = el('div', { class: 'paint-controls' },
-                el('button', { class: 'nav-btn', 'data-say': 'Another picture', title: 'Another picture', onClick: () => change(-1) }, '◀'),
-                el('button', {
-                    class: 'big-btn', 'data-say': "I've finished!",
-                    onClick: () => api.finish(`What a beautiful ${PICTURES[pictureIndex].name}!`),
-                }, '✔ Finished!'),
-                el('button', { class: 'nav-btn', 'data-say': 'Another picture', title: 'Another picture', onClick: () => change(1) }, '▶'));
-
-            stage.append(el('div', { class: 'paint-wrap' },
-                el('div', { class: 'palette' }, swatches),
-                el('div', { class: 'paint-main' }, holder, controls)));
-
-            draw();
-            api.prompt('Pick a colour, then click on the picture to paint it!');
-        },
+        start: (stage, api) => colourIn(stage, api, PICTURES),
     });
 })();

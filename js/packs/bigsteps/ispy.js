@@ -24,6 +24,10 @@
         b: 'pd', p: 'bt', d: 'bt', t: 'dp', m: 'n', n: 'm', f: 'vs', v: 'fw', s: 'fz', z: 's', g: 'c', c: 'g',
     };
 
+    // Shared with Sound basket (Bright Sparks pack).
+    LS.bigsteps.SPY_WORDS = WORDS;
+    LS.bigsteps.SIMILAR = SIMILAR;
+
     LS.registerGame({
         id: 'ispy',
         title: 'I spy',

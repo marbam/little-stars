@@ -14,13 +14,14 @@ Guidance for Claude Code (and anyone else) working on this repo. Keep this file 
 
 ## Current state
 
-Three packs of six games each, plus a sticker book. Every game has 5 rounds and awards 5 stars (Colour in awards 1).
+Four packs of six games each, plus a sticker book. Every game has 5 rounds and awards 5 stars (Colour in and Colour in more award 1).
 
 | Pack (folder, `ages` heading) | Games (id: title) |
 | --- | --- |
 | Starter Pack (`starter/`, Under 5s) | counting: Count with me · letters: First letters (phonics) · balloons: Pop the balloons · shapes: Find the shape · pairs: Find the pairs · paint: Colour in |
 | Big Steps Pack (`bigsteps/`, Ages 4–5) | ispy: I spy · soundout: Sound it out (blending) · rhyme: Rhyme time · moreless: More or less · onemore: One more, one less · pattern: What comes next? |
 | Clever Clogs Pack (`cleverclogs/`, Ages 4–5) | findnumber: Find the number · dice: Dotty dice · share: Share it out · wordbuilder: Word builder · myname: My name · oddoneout: Odd one out |
+| Bright Sparks Pack (`brightsparks/`, Ages 4–5) | shapesort: Shape sort · paint2: Colour in more · makeit: Make it up (how many more?) · soundbasket: Sound basket · shadow: Shadow match · missing: What's missing? |
 
 The README has a table describing what each game teaches and how it gets harder.
 
@@ -42,7 +43,7 @@ Other features: a player picker on the first screen (each child has their own st
 
 ## Architecture
 
-Plain HTML, CSS and JavaScript, with no framework, bundler or ES modules. Scripts are loaded with ordinary `<script>` tags in `index.html` so that opening the file directly (`file://`) works; ES modules would be blocked there. Everything hangs off the global `LS` namespace. Script order in `index.html`: core files, then each pack (Starter, Big Steps, Clever Clogs), then `app.js` last.
+Plain HTML, CSS and JavaScript, with no framework, bundler or ES modules. Scripts are loaded with ordinary `<script>` tags in `index.html` so that opening the file directly (`file://`) works; ES modules would be blocked there. Everything hangs off the global `LS` namespace. Script order in `index.html`: core files, then each pack (Starter, Big Steps, Clever Clogs, Bright Sparks), then `app.js` last.
 
 - `js/core/ui.js`: `el()`/`svg()` DOM builders (`onClick`, `style` with `--custom-props`), random helpers, `confetti()`, shared `COLOURS`, `NUMBER_WORDS`, `LETTER_SOUNDS` (phonic sounds, used by every reading game) and `firstSound(word)`.
 - `js/core/sound.js`: sound effects generated with Web Audio (no audio files): `click`, `flip`, `splash`, `pop`, `oops`, `cheer`, `fanfare`, and `ding(step)` (rising pitch, used for counting stars in).
@@ -66,7 +67,11 @@ Plain HTML, CSS and JavaScript, with no framework, bundler or ES modules. Script
   - `bigsteps/common.js`:
     - `LS.bigsteps.choiceRow(options, { render, isRight, onRight, onWrong, say, className })` builds the big answer buttons. The right one carries `data-right`, which the smoke test uses to find the answer.
     - Shared `THINGS` (things to count), `plural()` and `FRIENDS` (Teddy, Bunny, Monkey, Puppy).
-  - **Clever Clogs** reuses the Big Steps helpers, so its scripts load after that pack.
+  - **Clever Clogs** and **Bright Sparks** reuse the Big Steps helpers, so their scripts load after that pack.
+  - `bigsteps/ispy.js` also shares its checked word list and lookalike sounds as `LS.bigsteps.SPY_WORDS` and `SIMILAR` (used by Sound basket).
+  - `starter/paint.js` exposes the colouring engine as `LS.colourIn.start(stage, api, pictures)` and the region helper `R`; Colour in more passes its own pictures.
+  - `brightsparks/common.js`: `LS.brightsparks.findAllRow(options, { render, isRight, onFound(option, left), onWrong, say, className })`, for find-them-all games (Shape sort, Sound basket). Every right button carries `data-right` and gets a tick when found; the round ends when `left` reaches 0. The smoke test clicks every `data-right` in the row.
+  - What's missing? waits for a grown-up to press `.cover-btn`; the smoke test presses it.
 - `favicon.svg`: the browser-tab icon (a smiling yellow star on the coral logo colour), linked from `index.html`.
 - `fonts/`: the Andika font (designed for early readers; SIL Open Font License in `fonts/OFL.txt`), latin and latin-ext subsets in weights 400 and 700, declared at the top of `css/style.css`.
 
@@ -104,6 +109,11 @@ A new pack also needs its own `pack.js` (with `ages`), its own section in `index
 
 ## Ideas for later
 
+- **Spare ideas the owner wants kept for a later pack** (from the Bright Sparks planning):
+  - 🧸 Where's Teddy?: position words (on, under, in, next to, behind). "Point to the picture where Teddy is *under* the table."
+  - 📏 Biggest to smallest: put 3 things in order of size, then 4; later, tallest or longest.
+  - 🔢 Missing number: a number track like 1 2 _ 4 5. Follows Find the number; up to 10, then 20.
+  - 🔄 Opposites: hot and cold, full and empty, big and little, up and down, choosing between two pictures.
 - A pack for older children (adding up, spelling, telling the time).
 - Recording the owner's own voice instead of using the computer voice. This would also fix the letter sounds, which the computer voices can only approximate.
 - An option to use only on-device voices (e.g. Hazel), so no spoken text goes to Microsoft or Google. This was offered when the privacy note was added; the owner hasn't decided. The trade-off is that Edge and Chrome sound more robotic.

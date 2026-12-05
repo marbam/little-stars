@@ -2,7 +2,7 @@
 //
 //   npm test                     everything (several minutes)
 //   npm test -- welcome          just the named parts: a game id (dice, ispy...), a pack (starter, bigsteps,
-//   npm test -- dice share       cleverclogs), welcome (name screen, player picker, saving), stickers, or small
+//   npm test -- dice share       cleverclogs, brightsparks), welcome (name screen, player picker, saving), stickers, or small
 //                                (screenshots at a small laptop size)
 //
 // Run only the parts that cover what changed; run everything after changes to shared code (js/core, common.js, CSS).
@@ -16,6 +16,7 @@ const PACKS = {
     starter: ['counting', 'letters', 'balloons', 'shapes', 'pairs', 'paint'],
     bigsteps: ['ispy', 'soundout', 'rhyme', 'moreless', 'onemore', 'pattern'],
     cleverclogs: ['findnumber', 'dice', 'share', 'wordbuilder', 'myname', 'oddoneout'],
+    brightsparks: ['shapesort', 'paint2', 'makeit', 'soundbasket', 'shadow', 'missing'],
 };
 const PACK_ORDER = Object.keys(PACKS);
 const OTHER_PARTS = ['welcome', 'stickers', 'small'];
@@ -158,30 +159,33 @@ const want = (part) => all || args.includes(part);
             });
             await sleep(3000);
         },
-        async paint() {
+        // Colour in and Colour in more (Bright Sparks) share the colouring engine: colour every picture, then finish.
+        async paint(shot = '6', pictures = 3) {
             const colourIn = (step) => page.evaluate((step) => {
                 const sw = document.querySelectorAll('.swatch');
                 document.querySelectorAll('.region').forEach((r, i) => { sw[(i * step) % sw.length].click(); r.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
             }, step);
             await colourIn(1);
             await sleep(400);
-            await page.screenshot({ path: out('60-paint') });
-            for (const n of [1, 2]) {
+            await page.screenshot({ path: out(shot + '0-paint') });
+            for (let n = 1; n < pictures; n++) {
                 await page.evaluate(() => [...document.querySelectorAll('.paint-controls .nav-btn')][1].click());
                 await colourIn(5);
                 await sleep(400);
-                await page.screenshot({ path: out('6' + n + '-paint') });
+                await page.screenshot({ path: out(shot + n + '-paint') });
             }
             await page.click('.paint-controls .big-btn');
             await sleep(500);
-            await page.screenshot({ path: out('63-paint-done') });
+            await page.screenshot({ path: out(shot + '9-paint-done') });
         },
+        paint2: () => STARTER.paint('b2', 4),
     };
 
     // ---------- Ages 4–5 packs: the right answer is marked with data-right ----------
-    // Pick a wrong one first, then the right one. Share it out needs its sweets dealing first,
-    // and the last round of My name is built letter by letter.
-    const ready = () => document.querySelector('[data-right]:not(.right), .share-sweet:not(:disabled), .tile-letter:not(.used)');
+    // Pick a wrong one first, then the right one (or every right one, in the find-them-all games).
+    // Share it out needs its sweets dealing first, the last round of My name is built letter by letter,
+    // and What's missing? needs its tray covering first.
+    const ready = () => document.querySelector('[data-right]:not(.right), .share-sweet:not(:disabled), .tile-letter:not(.used), .cover-btn:not(:disabled)');
 
     async function playRound() {
         await page.waitForFunction(ready, { timeout: 30000 });
@@ -197,12 +201,16 @@ const want = (part) => all || args.includes(part);
             }, 'Sam');
             return;
         }
+        const cover = await page.$('.cover-btn:not(:disabled)');
+        if (cover) await cover.click();
         await page.waitForFunction(() => document.querySelector('[data-right]:not(.right)'), { timeout: 30000 });
         await page.evaluate(() => {
             const right = document.querySelector('[data-right]:not(.right)');
-            const wrong = [...right.parentElement.children].find((b) => b !== right && !b.disabled);
+            const row = right.parentElement;
+            const wrong = [...row.children].find((b) => !b.hasAttribute('data-right') && !b.disabled);
             if (wrong) wrong.click();
             right.click();
+            row.querySelectorAll('[data-right]:not(.right)').forEach((b) => b.click());
         });
     }
 
@@ -217,7 +225,7 @@ const want = (part) => all || args.includes(part);
     }
 
     // ---------- Play the chosen games ----------
-    const SHOT_PREFIX = { bigsteps: '9', cleverclogs: 'c' };
+    const SHOT_PREFIX = { bigsteps: '9', cleverclogs: 'c', brightsparks: 'b' };
     for (const pack of PACK_ORDER) {
         const games = PACKS[pack].filter(wantGame);
         if (!games.length) continue;
@@ -298,11 +306,11 @@ const want = (part) => all || args.includes(part);
     if (want('small')) {
         await page.setViewport({ width: 1024, height: 600 });
         await page.screenshot({ path: out('83-small-packs') });
-        for (const [pack, picks] of [['bigsteps', [1, 3, 4, 5]], ['cleverclogs', [1, 2, 4, 5]]]) {
+        for (const [pack, picks] of [['bigsteps', [1, 3, 4, 5]], ['cleverclogs', [1, 2, 4, 5]], ['brightsparks', [0, 2, 3, 5]]]) {
             await openPack(pack);
             for (const g of picks) {
                 await openGame(g);
-                await page.waitForFunction(() => document.querySelector('[data-right], .share-sweet'), { timeout: 30000 });
+                await page.waitForFunction(() => document.querySelector('[data-right], .share-sweet, .cover-btn'), { timeout: 30000 });
                 await page.screenshot({ path: out('82-small-' + PACKS[pack][g]) });
                 await backToPacks(); // back to the pack's games
             }

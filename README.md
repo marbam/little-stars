@@ -57,11 +57,21 @@ Two things are outside the game's control:
 | 📛 My name | Reading your own name: find it, fill in a missing letter, then build it from jumbled letters. |
 | 🧐 Odd one out | Sorting: which doesn't belong? By kind of thing, then colour, shape and how many. |
 
+## Bright Sparks Pack (Ages 4–5)
+
+| Game | What it teaches |
+| --- | --- |
+| 🔷 Shape sort | Find *all* the matching shapes on a board: all the diamonds, then all the pink shapes, then both at once with lookalikes (an oval among circles). Adds ovals, diamonds, half-moons, hexagons and crosses, and pink, brown, black and light blue. |
+| 🖍️ Colour in more | Colouring with bigger pictures (a castle, a farm, a garden and an octopus), about 24 parts each. |
+| 🥕 Make it up | How many more to make 5? Early number bonds. Dotted gaps on the plate at first, then none; ends with a ten-frame. A wrong answer shows what it would make. |
+| 🧺 Sound basket | Find all the pictures that start with a sound. Later rounds add a lookalike sound; the last asks which two start the same. |
+| 🌑 Shadow match | Which picture made this shadow? Very different outlines first, then lookalikes (cat and dog). |
+| 🙈 What's missing? | Memory: look at the tray, cover it up, and one thing disappears. 3 things, then 4, then 5, mixed up at the end. |
 ## How it's built
 
 Plain HTML, CSS and JavaScript with no build step and no frameworks. See `CLAUDE.md` for design decisions and conventions.
 
-To run the automated check (plays every game in headless Chrome and saves screenshots to `tests/shots/`): `npm install` then `npm test`. That takes a few minutes; to test just part of it, name the parts, e.g. `npm test -- dice share`, `npm test -- bigsteps` or `npm test -- welcome stickers` (the list is at the top of `tests/smoke.js`).
+To run the automated check (plays every game in headless Chrome and saves screenshots to `tests/shots/`): `npm install` then `npm test`. That takes a few minutes; to test just part of it, name the parts, e.g. `npm test -- dice share`, `npm test -- brightsparks` or `npm test -- welcome stickers` (the list is at the top of `tests/smoke.js`).
 
 ```
 index.html              loads every script, in order
@@ -75,6 +85,7 @@ js/core/app.js          screens: name -> packs -> games -> game -> celebration
 js/packs/starter/*.js   one file per game, plus pack.js
 js/packs/bigsteps/*.js  Ages 4–5 pack (common.js has helpers the next pack reuses too)
 js/packs/cleverclogs/*.js  the second Ages 4–5 pack
+js/packs/brightsparks/*.js the third Ages 4–5 pack (common.js: find-them-all answer buttons)
 tests/phonics.html      listen to and tune the phonic sounds
 ```
 
